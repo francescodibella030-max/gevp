@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Club de Tenis</title>
+<style>
+:root{--bg:#f5f8f4;--card:#fff;--line:#dbe5da;--tx:#18322a;--mu:#5d7168;--v:#1f6b4a;--soft:#e3f1e6;--clay:#b8522b;--ball:#e3f25c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+input,select,button{font:inherit;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--clay)}
+.pri{background:var(--v);color:#fff;border-color:var(--v);font-weight:700;width:100%;margin-top:14px}
+aside{position:fixed;inset:0 auto 0 0;width:250px;background:#123b2c;color:#fff;padding:18px 12px;overflow:auto;z-index:5}
+aside b{display:block;font-size:1.3rem;margin:0 8px 8px}aside small{display:block;margin:16px 8px 4px;color:#a9c8b8}
+aside button{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;margin:2px 0}
+aside button.on{background:var(--ball);color:#123b2c;font-weight:700}
+main{margin-left:250px;padding:18px;max-width:1000px}
+#menu{display:none}h1{font-size:1.5rem;margin:0 0 2px}h2{font-size:1.05rem;margin:18px 0 8px}
+.ayuda{color:var(--mu);margin:0 0 14px}.caja{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.cols{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal button{padding:6px 0;border-color:transparent;height:44px;line-height:1.1}.cal small{color:var(--mu);text-align:center}
+.cal .hoy{border-color:var(--clay)}.cal .sel{background:var(--v);color:#fff}.cal i{display:block;height:6px;font-style:normal;font-size:.5rem;color:var(--clay)}
+.mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700}
+.chips,.fila{display:flex;gap:8px;flex-wrap:wrap}.fila{margin-bottom:12px}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.it{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;background:var(--card);border:2px solid var(--line);border-radius:12px}
+.it span{flex:1;overflow-wrap:anywhere}.it small{display:block;color:var(--mu)}
+.it:has(:checked){background:var(--soft);border-color:var(--v)}
+.it input[type=checkbox]{width:26px;height:26px;accent-color:var(--v)}.it .h{width:64px}
+.no{color:var(--clay)}.ok{color:var(--v)}
+#msg{position:sticky;top:0;background:var(--ball);color:#123b2c;padding:10px;border-radius:10px;z-index:3;margin-bottom:10px}
+#login{max-width:380px;display:grid;gap:10px}[hidden]{display:none!important}
+@media(max-width:800px){aside{transform:translateX(-100%);visibility:hidden}aside.abierto{transform:none;visibility:visible}
+main{margin:0;padding:12px}#menu{display:inline-block;margin-bottom:10px}.cols{grid-template-columns:1fr}}
+</style></head><body><main>
+<div id="msg" role="status" hidden></div>
+<form id="login"><h1>Club de Tenis</h1>
+  <input name="url" type="url" placeholder="URL que termina en /exec" required>
+  <input name="key" type="password" placeholder="Clave secreta" required>
+  <button class="pri">Conectar</button>
+</form>
+<div id="app" hidden>
+  <aside id="lado" aria-label="Menú"><b>🎾 Club de Tenis</b>
+    <small>Cada clase</small><button data-v="nenes" class="on">🧒 Presentes de nenes</button><button data-v="profes_p">🧑‍🏫 Presentes de profes</button>
+    <small>Plata</small><button data-v="cuotas">💳 Cuotas de nenes</button><button data-v="profes">⏱️ Pago de horas</button>
+    <small>Configuración</small><button data-v="lista">📋 Alumnos y profes</button>
+  </aside>
+  <button id="menu">☰ Menú</button>
+  <h1 id="titulo"></h1><p class="ayuda" id="ayuda"></p>
+  <div class="fila">
+    <input type="hidden" id="fecha">
+    <input type="month" id="mes" aria-label="Mes">
+    <select id="grupo" aria-label="Grupo"><option>Escuelita</option><option>Formativa</option></select>
+  </div>
+  <div id="vista"></div>
+</div></main>
+<script>
+const F=id=>document.getElementById(id);
+const leerLS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+let url=leerLS('tenisUrl'), key=leerLS('tenisKey'), D, vista='nenes', sucio=false, calMes, ocupado=false;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const plata=n=>'$ '+n.toLocaleString('es-AR',{maximumFractionDigits:2});
+const hoy=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=t=>{let s=String(t).trim().replace(/[$\s]/g,'');
+  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
+  return /^\d+(\.\d+)?$/.test(s)?Number(s):NaN};
+const aviso=t=>{F('msg').textContent=t;F('msg').hidden=!t};
+
+async function api(cambios,listo){
+  if(ocupado) return false;
+  ocupado=true; aviso('Sincronizando…');
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key,cambios})});
+    const j=await r.json(); if(!j.ok) throw new Error(j.error);
+    D=j.data; F('login').hidden=true; F('app').hidden=false; pintar(); aviso(listo||''); return true;
+  }catch(e){aviso('No se guardó: '+e.message+'. Revisá la conexión y probá de nuevo.');return false}
+  finally{ocupado=false}
+}
+
+const activos=t=>D[t].filter(x=>!x.baja).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+const TEXTOS={nenes:['Presentes de nenes','Elegí el día en el calendario y el grupo, tocá a los que vinieron y guardá.'],
+profes_p:['Presentes de profes','Elegí el día y el grupo, tildá a los profes que dieron la clase y revisá sus horas.'],
+cuotas:['Cuotas de nenes','Elegí el mes. Tocá «Cobrar» cuando alguien pague.'],
+profes:['Pago de horas','Las horas salen de los presentes de profes. Tocá «Pagar» para saldar.'],
+lista:['Alumnos y profes','Altas, bajas, cuotas y valor por hora.']};
+function calendario(){
+  const [y,m]=calMes.split('-').map(Number), g=F('grupo').value, tabla=vista==='nenes'?'Clases':'AsistProfes';
+  let h=`<div class="mes"><button data-a="mes" data-i="-1" aria-label="Mes anterior">‹</button>${new Date(y,m-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'})}<button data-a="mes" data-i="1" aria-label="Mes siguiente">›</button></div><div class="cal">`
+    +['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7);
+  for(let d=1;d<=new Date(y,m,0).getDate();d++){
+    const f=calMes+'-'+String(d).padStart(2,'0'), cargado=D[tabla].some(x=>x.fecha===f&&x.grupo===g);
+    h+=`<button data-a="dia" data-i="${f}" aria-label="${d}${cargado?', cargado':''}" class="${f===F('fecha').value?'sel':''} ${f===hoy()?'hoy':''}">${d}<i>${cargado?'●':''}</i></button>`;
+  }
+  return h+'</div><small>● día ya cargado para este grupo</small>';
+}
+const item=(nombre,detalle,extra)=>`<div class="it"><span>${esc(nombre)}<small>${detalle}</small></span>${extra}</div>`;
+
+function pintar(){
+  const g=F('grupo').value, f=F('fecha').value, m=F('mes').value;
+  [F('titulo').textContent,F('ayuda').textContent]=TEXTOS[vista];
+  F('mes').hidden=vista!=='cuotas'&&vista!=='profes';
+  F('grupo').hidden=vista==='profes'; let h=''; sucio=false;
+  const nenes=activos('Alumnos').filter(a=>a.grupo===g);
+  if(vista==='nenes'||vista==='profes_p'){
+    const base=f+'|'+g, clase=D.Clases.find(c=>c.id===base), horas=new Date(f+'T12:00').getDay()===6?1:1.5;
+    const dia=new Date(f+'T12:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+    let c=`<h2>${dia}, ${g}</h2>`;
+    if(vista==='nenes'){
+      c+=`<div class="chips"><select id="estado" aria-label="Estado de la clase">${['Dada','Lluvia','Cancelada'].map(e=>`<option ${clase&&clase.estado===e?'selected':''}>${e}</option>`).join('')}</select><button data-a="todos">Marcar todos</button><button data-a="ninguno">Desmarcar</button></div>
+      <p class="ayuda">${clase?'✅ Ya está cargada. Podés corregirla.':'Todavía sin cargar.'}</p><h2>Vinieron <span id="cuenta"></span> de ${nenes.length}</h2><div class="lista">`
+      +nenes.map(n=>{const a=D.AsistNenes.find(x=>x.id===base+'|'+n.id);
+        return `<label class="it"><input type="checkbox" data-nene="${esc(n.id)}" ${a&&a.estado==='P'?'checked':''}><span>${esc(n.nombre)}</span></label>`}).join('')
+      +'</div><button class="pri" data-a="guardarNenes">Guardar presentes de nenes</button>';
+    } else {
+      c+=`<p class="ayuda">${clase&&clase.estado!=='Dada'?'⚠️ Clase marcada como '+clase.estado+'. Tildá solo a quienes igual se les paga.':'El número es la cantidad de horas.'}</p><div class="lista">`
+      +activos('Profes').map(p=>{const a=D.AsistProfes.find(x=>x.id===base+'|'+p.id);
+        return `<div class="it"><input type="checkbox" data-profe="${esc(p.id)}" aria-label="${esc(p.nombre)}" ${a?'checked':''}><span>${esc(p.nombre)}<small>${plata(p.valorHora)} por hora</small></span><input class="h" inputmode="decimal" aria-label="Horas" value="${String(a?a.horas:horas).replace('.',',')}"></div>`}).join('')
+      +'</div><button class="pri" data-a="guardarProfes">Guardar presentes de profes</button>';
+    }
+    h=`<div class="cols"><div class="caja">${calendario()}</div><div>${c}</div></div>`;
+  }
+  if(vista==='cuotas'){
+    const pagos=D.Cuotas.filter(c=>c.mes===m), ids=nenes.map(n=>n.id);
+    h=`<h2>Cobrado: ${plata(pagos.filter(c=>ids.includes(c.alumnoId)).reduce((s,c)=>s+c.monto,0))}. Pendientes: ${nenes.filter(n=>!pagos.some(c=>c.alumnoId===n.id)).length}</h2>`
+    +nenes.map(n=>{const c=pagos.find(x=>x.alumnoId===n.id);
+      const as=D.AsistNenes.filter(x=>x.alumnoId===n.id&&x.fecha.startsWith(m));
+      return item(n.nombre,(c?`<b class="ok">Pagó ${plata(c.monto)}</b>`:`<b class="no">Debe</b> (cuota ${n.cuota?plata(n.cuota):'sin definir'})`)+`. Asistió ${as.filter(x=>x.estado==='P').length} de ${as.length}`,
+        `<button data-a="${c?'anular':'cobrar'}" data-i="${esc(n.id)}">${c?'Anular':'Cobrar'}</button>`)}).join('');
+  }
+  if(vista==='profes'){
+    h=D.Profes.map(p=>{
+      const cl=D.AsistProfes.filter(x=>x.profeId===p.id&&x.fecha.startsWith(m));
+      const horas=cl.reduce((s,x)=>s+x.horas,0), gan=cl.reduce((s,x)=>s+x.horas*x.valorHora,0);
+      const pagos=D.PagosProfes.filter(x=>x.profeId===p.id&&x.mes===m), pag=pagos.reduce((s,x)=>s+x.monto,0), saldo=gan-pag;
+      if(p.baja&&!cl.length&&!pagos.length) return '';
+      return item(p.nombre,`${String(horas).replace('.',',')} h = ${plata(gan)}. Pagado ${plata(pag)}. <b class="${saldo>0?'no':'ok'}">Saldo ${plata(saldo)}</b>`,
+        (saldo>0?`<button data-a="pagar" data-i="${esc(p.id)}">Pagar</button>`:'')+(pagos.length?`<button data-a="despagar" data-i="${esc(p.id)}">Anular pago</button>`:''));
+    }).join('');
+  }
+  if(vista==='lista'){
+    h=`<h2>Alumnos de ${g}</h2>`+nenes.map(n=>item(n.nombre,'Cuota '+plata(n.cuota),`<button data-a="editar" data-t="Alumnos" data-i="${esc(n.id)}">Editar</button><button data-a="baja" data-t="Alumnos" data-i="${esc(n.id)}">Baja</button>`)).join('')
+    +'<button class="pri" data-a="nuevo" data-t="Alumnos">Agregar alumno</button><h2>Profes</h2>'
+    +activos('Profes').map(p=>item(p.nombre,plata(p.valorHora)+' por hora',`<button data-a="editar" data-t="Profes" data-i="${esc(p.id)}">Editar</button><button data-a="baja" data-t="Profes" data-i="${esc(p.id)}">Baja</button>`)).join('')
+    +'<button class="pri" data-a="nuevo" data-t="Profes">Agregar profe</button>';
+  }
+  F('vista').innerHTML=h; contar();
+}
+function contar(){const c=F('cuenta');if(c)c.textContent='('+document.querySelectorAll('[data-nene]:checked').length+')'}
+
+function guardarProfes(){
+  const f=F('fecha').value,g=F('grupo').value,base=f+'|'+g;
+  const profes=[], fuera=[];
+  for(const c of document.querySelectorAll('[data-profe]')){
+    const p=D.Profes.find(x=>x.id===c.dataset.profe), id=base+'|'+p.id, prev=D.AsistProfes.find(x=>x.id===id);
+    if(!c.checked){fuera.push(id);continue}
+    const horas=num(c.parentNode.querySelector('.h').value);
+    if(!(horas>0)) return aviso('Revisá las horas de '+p.nombre+'.');
+    profes.push({id,fecha:f,grupo:g,profeId:p.id,nombre:p.nombre,horas,valorHora:prev?prev.valorHora:p.valorHora});
+  }
+  api([{tabla:'AsistProfes',filas:profes},{tabla:'AsistProfes',borrar:fuera}],'✅ Presentes de profes guardados.');
+}
+function guardarNenes(){
+  const f=F('fecha').value,g=F('grupo').value,estado=F('estado').value,base=f+'|'+g;
+  const marcas=[...document.querySelectorAll('[data-nene]')];
+  const cambios=[{tabla:'Clases',filas:[{id:base,fecha:f,grupo:g,estado}]}];
+  // Si no hubo clase, no se cuentan presentes ni ausentes
+  if(estado==='Dada') cambios.push({tabla:'AsistNenes',filas:marcas.map(c=>{const n=D.Alumnos.find(x=>x.id===c.dataset.nene);
+    return {id:base+'|'+n.id,fecha:f,grupo:g,alumnoId:n.id,nombre:n.nombre,estado:c.checked?'P':'A'}})});
+  else cambios.push({tabla:'AsistNenes',borrar:D.AsistNenes.filter(x=>x.fecha===f&&x.grupo===g).map(x=>x.id)});
+  api(cambios,'✅ Presentes de nenes guardados.');
+}
+
+function pedirMonto(texto,valor){
+  const t=prompt(texto,String(valor||'').replace('.',','));
+  if(t===null) return null;
+  const n=num(t); if(!(n>0)){aviso('Monto inválido.');return null} return n;
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.id==='menu') return F('lado').classList.toggle('abierto');
+  if(b.dataset.v){if(!seguro()) return; F('lado').classList.remove('abierto');vista=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));aviso('');return pintar()}
+  const {a,i,t}=b.dataset, m=F('mes').value; if(!a) return;
+  if(a==='guardarNenes') return guardarNenes();
+  if(a==='guardarProfes') return guardarProfes();
+  if(a==='todos'||a==='ninguno'){document.querySelectorAll('[data-nene]').forEach(c=>c.checked=a==='todos');sucio=true;return contar()}
+  if(a==='mes'){if(!seguro()) return; const [y,n]=calMes.split('-').map(Number), d=new Date(y,n-1+Number(i),15); calMes=d.toISOString().slice(0,7); return pintar()}
+  if(a==='dia'){if(!seguro()) return; F('fecha').value=i; return pintar()}
+  if(a==='cobrar'){const n=D.Alumnos.find(x=>x.id===i), monto=pedirMonto('Cuota de '+n.nombre,n.cuota);
+    if(monto) api([{tabla:'Cuotas',filas:[{id:i+'|'+m,alumnoId:i,nombre:n.nombre,mes:m,monto,fecha:hoy()}]}],'Cuota registrada.')}
+  if(a==='anular'&&confirm('¿Anular el pago de esta cuota?')) api([{tabla:'Cuotas',borrar:D.Cuotas.filter(c=>c.alumnoId===i&&c.mes===m).map(c=>c.id)}]);
+  if(a==='pagar'){const p=D.Profes.find(x=>x.id===i);
+    const debe=D.AsistProfes.filter(x=>x.profeId===i&&x.fecha.startsWith(m)).reduce((s,x)=>s+x.horas*x.valorHora,0)-D.PagosProfes.filter(x=>x.profeId===i&&x.mes===m).reduce((s,x)=>s+x.monto,0);
+    const monto=pedirMonto('Pago a '+p.nombre,debe);
+    if(monto) api([{tabla:'PagosProfes',filas:[{id:nuevoId(),profeId:i,nombre:p.nombre,mes:m,monto,fecha:hoy()}]}],'Pago registrado.')}
+  if(a==='despagar'&&confirm('¿Anular el último pago de este mes?')){
+    const u=D.PagosProfes.filter(x=>x.profeId===i&&x.mes===m).pop(); api([{tabla:'PagosProfes',borrar:[u.id]}])}
+  if(a==='baja'&&confirm('¿Dar de baja? El historial se conserva.')) api([{tabla:t,filas:[{...D[t].find(x=>x.id===i),baja:'si'}]}]);
+  if(a==='editar'||a==='nuevo'){
+    const campo=t==='Alumnos'?'cuota':'valorHora', x=a==='nuevo'?{id:nuevoId(),nombre:'',grupo:F('grupo').value,[campo]:t==='Profes'?9000:0}:{...D[t].find(y=>y.id===i)};
+    const nombre=prompt('Nombre',x.nombre); if(!nombre||!nombre.trim()) return;
+    const v=pedirMonto(t==='Alumnos'?'Cuota mensual':'Valor por hora',x[campo]); if(!v) return;
+    api([{tabla:t,filas:[{...x,nombre:nombre.trim(),[campo]:v}]}],'Guardado.');
+  }
+});
+const seguro=()=>!sucio||confirm('Hay cambios sin guardar. ¿Descartarlos?');
+F('vista').onchange=()=>{sucio=vista==='nenes'||vista==='profes_p';contar()};
+F('mes').onchange=()=>pintar();
+let grupoAntes=F('grupo').value;
+F('grupo').onchange=()=>{if(!seguro()) return F('grupo').value=grupoAntes; grupoAntes=F('grupo').value; pintar()};
+F('fecha').value=hoy(); calMes=hoy().slice(0,7); F('mes').value=hoy().slice(0,7);
+F('login').onsubmit=async e=>{e.preventDefault();url=e.target.url.value.trim();key=e.target.key.value.trim();
+  if(await api([])){try{localStorage.setItem('tenisUrl',url);localStorage.setItem('tenisKey',key)}catch(x){}}};
+if(url&&key){F('login').url.value=url;F('login').key.value=key;api([])}
+</script></body></html>
