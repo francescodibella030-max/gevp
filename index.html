@@ -220,7 +220,8 @@ F('grupo').onchange=()=>{if(!seguro()) return F('grupo').value=grupoAntes; grupo
 document.querySelectorAll('[data-logo]').forEach(i=>i.src=F('fav').href);
 F('fecha').value=hoy(); calMes=hoy().slice(0,7); F('mes').value=hoy().slice(0,7);
 F('login').onsubmit=async e=>{e.preventDefault();url=e.target.url.value.trim();key=e.target.key.value.trim();
-  if(await api([])){try{localStorage.setItem('tenisUrl',url);localStorage.setItem('tenisKey',key)}catch(x){}}};
+  if(await api([])){try{localStorage.setItem('tenisUrl',url);localStorage.setItem('tenisKey',key)}catch(x){aviso('Este navegador no permite recordar la sesión.')}}};
 F('login').url.value=url;
-if(key){F('login').key.value=key;api([])}
+if(key){F('login').key.value=key;F('login').hidden=true;
+  api([]).then(ok=>{if(!ok) F('login').hidden=false})}
 </script></body></html>
