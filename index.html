@@ -72,7 +72,7 @@ h1,.cols h2:first-child,.stats b{font-family:Inter,system-ui,sans-serif}.stats b
 aside{left:auto;right:0;transform:translateX(100%);visibility:hidden;border-left:1px solid var(--line)}
 aside.abierto{transform:none;visibility:visible;box-shadow:0 0 0 100vw #000a}
 aside button.on:not(.marca){background:var(--v);color:#fff;box-shadow:none}aside button.marca{display:none}
-main{margin:0;padding:14px 20px}#app{max-width:1200px}
+main{margin:0;padding:14px 20px;max-width:none}#app{max-width:none}
 #arriba{display:flex;margin-bottom:18px}#arriba .marca{width:auto;display:flex;align-items:center;gap:10px;font-size:1.2rem}#arriba img{width:40px}
 #arriba em{font-style:normal;color:var(--v)}#arriba #menu{display:block;margin:0}
 .tablero{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:8px}
@@ -217,7 +217,7 @@ function pintar(){
       return item(p.nombre,`${String(horas).replace('.',',')} h = ${plata(gan)}. Pagado ${plata(pag)}. <b class="${saldo>0?'no':'ok'}">Saldo ${plata(saldo)}</b>`,
         (saldo>0?`<button data-a="pagar" data-i="${esc(p.id)}">Pagar</button>`:'')+(pagos.length?`<button data-a="despagar" data-i="${esc(p.id)}">Anular pago</button>`:''));
     }).join('');
-    h=panel(h);
+    h='<button class="pri" data-a="excel" style="margin:0 0 14px">Descargar Excel de sueldos del mes</button>'+panel(h);
   }
   if(vista==='lista'){
     h=`<h2>Alumnos de ${g}</h2><div class="panel">`+nenes.map(n=>item(n.nombre,'Cuota '+plata(n.cuota),`<button data-a="editar" data-t="Alumnos" data-i="${esc(n.id)}">Editar</button><button data-a="ficha" data-i="${esc(n.id)}">Ficha</button><button data-a="baja" data-t="Alumnos" data-i="${esc(n.id)}">Baja</button>`)).join('')
@@ -251,6 +251,55 @@ function guardarNenes(){
   api(cambios,'✅ Presentes de nenes guardados.');
 }
 
+// Excel (.xlsx) con el mismo formato que la planilla "Sueldos" que se le pasa a quien paga
+function zip(archivos){
+  const enc=new TextEncoder(), partes=[], dir=[]; let pos=0;
+  const crc=d=>{let c=~0;for(const x of d){c^=x;for(let k=0;k<8;k++)c=c>>>1^(0xEDB88320&-(c&1))}return ~c>>>0};
+  const bytes=(...l)=>new Uint8Array(l.flatMap(([v,n])=>Array.from({length:n},(_,i)=>v>>>8*i&255)));
+  for(const [nom,txt] of archivos){
+    const n=enc.encode(nom), d=enc.encode(txt), comun=[[20,2],[0,2],[0,2],[0,2],[33,2],[crc(d),4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
+    partes.push(bytes([0x04034b50,4],...comun),n,d);
+    dir.push(bytes([0x02014b50,4],[20,2],...comun,[0,2],[0,2],[0,2],[0,4],[pos,4]),n);
+    pos+=30+n.length+d.length;
+  }
+  const tam=dir.reduce((t,x)=>t+x.length,0);
+  return new Blob([...partes,...dir,bytes([0x06054b50,4],[0,4],[archivos.length,2],[archivos.length,2],[tam,4],[pos,4],[0,2])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function excelSueldos(){
+  const m=F('mes').value; if(!m) return aviso('Elegí un mes.');
+  const filas=[]; let total=0;
+  for(const p of D.Profes){
+    const cl=D.AsistProfes.filter(x=>x.profeId===p.id&&x.fecha.startsWith(m));
+    if(p.baja&&!cl.length) continue;
+    const horas=cl.reduce((t,x)=>t+x.horas,0), sueldo=cl.reduce((t,x)=>t+x.horas*x.valorHora,0);
+    const valor=cl.length?cl[0].valorHora:p.valorHora;
+    // Si el valor por hora cambió en el mes, va el importe fijo en vez de la fórmula
+    filas.push({nombre:p.nombre,horas,sueldo,alias:p.alias||'',valor:cl.every(x=>x.valorHora===valor)?valor:0});
+    total+=sueldo;
+  }
+  const t=(ref,v,e)=>`<c r="${ref}" s="${e}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
+  const n=(ref,v,e,f)=>`<c r="${ref}" s="${e}">${f?`<f>${f}</f>`:''}<v>${v}</v></c>`;
+  const fin=filas.length+1;
+  let x='<row r="1">'+['Profe','Sueldo a pagar','Horas pagadas','Alias'].map((v,i)=>t('ABCD'[i]+1,v,1)).join('')+'</row>';
+  filas.forEach((f,i)=>{const r=i+2;x+=`<row r="${r}">`+t('A'+r,f.nombre,2)+n('B'+r,f.sueldo,3,f.valor?`C${r}*${f.valor}`:'')+n('C'+r,f.horas,2)+t('D'+r,f.alias,2)+'</row>'});
+  x+=`<row r="${fin+1}">`+t('A'+(fin+1),'TOTAL',4)+n('B'+(fin+1),total,5,`SUM(B2:B${fin})`)+`<c r="C${fin+1}" s="4"/><c r="D${fin+1}" s="4"/></row>`;
+  const ns='http://schemas.openxmlformats.org/', main=ns+'spreadsheetml/2006/main', rel=ns+'officeDocument/2006/relationships', tipo='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const fuente=(extra)=>`<font>${extra}<sz val="11"/><name val="Arial"/></font>`;
+  const xf=(fo,fi,num)=>`<xf numFmtId="${num}" fontId="${fo}" fillId="${fi}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>`;
+  const blob=zip([
+    ['[Content_Types].xml',`<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${tipo}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${tipo}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${tipo}styles+xml"/></Types>`],
+    ['_rels/.rels',`<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Hoja 1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',`<styleSheet xmlns="${main}"><numFmts count="1"><numFmt numFmtId="164" formatCode="\\$#,##0"/></numFmts><fonts count="3">${fuente('')}${fuente('<b/><color rgb="FFFFFFFF"/>')}${fuente('<b/>')}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf xfId="0"/>${xf(1,2,0)}${xf(0,0,0)}${xf(0,0,164)}${xf(2,0,0)}${xf(2,0,164)}</cellXfs></styleSheet>`],
+    ['xl/worksheets/sheet1.xml',`<worksheet xmlns="${main}"><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="3" width="17" customWidth="1"/><col min="4" max="4" width="24" customWidth="1"/></cols><sheetData>${x}</sheetData></worksheet>`]]);
+  const nombre=new Date(m+'-15T12:00').toLocaleDateString('es-AR',{month:'long'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`Sueldos_${nombre[0].toUpperCase()+nombre.slice(1)}.xlsx`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  aviso('Excel descargado.');
+}
+
 function pedirMonto(texto,valor){
   const t=prompt(texto,String(valor||'').replace('.',','));
   if(t===null) return null;
@@ -264,6 +313,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.v){if(!seguro()) return; F('buscar').value=''; F('lado').classList.remove('abierto');vista=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===vista));aviso('');return pintar()}
   const {a,i,t}=b.dataset, m=F('mes').value; if(!a) return;
   if(a==='ficha'){ficha=i;vista='ficha';F('buscar').value='';pintar();return scrollTo(0,0)}
+  if(a==='excel') return excelSueldos();
   if(a==='guardarNenes') return guardarNenes();
   if(a==='guardarProfes') return guardarProfes();
   if(a==='todos'||a==='ninguno'){document.querySelectorAll('[data-nene]').forEach(c=>c.checked=a==='todos');sucio=true;return contar()}
@@ -283,7 +333,9 @@ document.addEventListener('click',e=>{
     const campo=t==='Alumnos'?'cuota':'valorHora', x=a==='nuevo'?{id:nuevoId(),nombre:'',grupo:F('grupo').value,[campo]:t==='Profes'?9000:0}:{...D[t].find(y=>y.id===i)};
     const nombre=prompt('Nombre',x.nombre); if(!nombre||!nombre.trim()) return;
     const v=pedirMonto(t==='Alumnos'?'Cuota mensual':'Valor por hora',x[campo]); if(!v) return;
-    api([{tabla:t,filas:[{...x,nombre:nombre.trim(),[campo]:v}]}],'Guardado.');
+    let alias=x.alias||'';
+    if(t==='Profes'){const r=prompt('Alias para transferirle (opcional)',alias); if(r!==null) alias=r.trim()}
+    api([{tabla:t,filas:[{...x,nombre:nombre.trim(),[campo]:v,...(t==='Profes'?{alias}:{})}]}],'Guardado.');
   }
 });
 const seguro=()=>!sucio||confirm('Hay cambios sin guardar. ¿Descartarlos?');
