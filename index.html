@@ -119,11 +119,21 @@ dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;
 #barra .mas::before,#barra .mas::after{content:'';position:absolute;width:56px;height:56px;top:3px;border-radius:50%;border:3px solid #fffffff2}
 #barra .mas::before{left:-40px}#barra .mas::after{right:-40px}
 #barra .mas svg{position:relative;z-index:1;width:30px;height:30px;stroke-width:3.2}}
+
+textarea{font:inherit;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+.campo{display:grid;gap:5px;margin:0 0 12px;color:var(--mu);font-size:.85rem}
+.paso{border-bottom:1px solid var(--line);padding:8px 0}.paso>button{display:block;width:100%;text-align:left}.paso small{display:block;font-weight:400;opacity:.8}
+.paso>input{width:100%}.paso .fila{align-items:center;margin:6px 0}.paso .min{width:70px}.paso p{margin:6px 2px}
+.variante{border-left:4px solid var(--bola);padding-left:10px}details{margin:10px 0;color:var(--mu)}summary{cursor:pointer}
+#explica{min-width:0}#explica .fila>*{flex:1}#qEj{flex-basis:100%}
+@media(min-width:801px){.cancha3d{position:sticky;top:12px}}
+@media(max-width:800px){.modos{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.modos button{padding:6px 2px;font-size:.78rem}
+#barra.profe{grid-template-columns:repeat(3,1fr)}}
 </style></head><body><main>
 <div id="msg" role="status" hidden></div>
 <form id="login"><i class="pelota" aria-hidden="true"></i><h1>Tenis Check</h1>
   <input name="url" type="url" placeholder="URL que termina en /exec" required>
-  <input name="key" type="password" placeholder="Clave secreta" required>
+  <input name="key" type="password" placeholder="Tu clave (admin o profe)" required>
   <button class="pri">Conectar</button>
   <div class="escena" aria-hidden="true"><div class="pista"><svg viewBox="0 0 250 430" preserveAspectRatio="none"><path d="M2 2H248V428H2z"/><path fill="none" d="M33 2V428M217 2V428M33 115H217M33 315H217M125 115V315M125 2v10M125 418v10"/></svg><div class="red"></div></div><div class="vuelo"><i class="pelota"></i></div></div>
 </form>
@@ -153,6 +163,88 @@ const num=t=>{let s=String(t).trim().replace(/[$\s]/g,'');
   if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
   return /^\d+(\.\d+)?$/.test(s)?Number(s):NaN};
 const CANCHA='<div class="escena" aria-hidden="true"><div class="pista"><svg viewBox="0 0 250 430" preserveAspectRatio="none"><path d="M2 2H248V428H2z"/><path fill="none" d="M33 2V428M217 2V428M33 115H217M33 315H217M125 115V315M125 2v10M125 418v10"/></svg><div class="red"></div></div><div class="vuelo"><i class="pelota"></i></div></div>';
+/* ---------- Biblioteca de ejercicios ---------- */
+// Dibujos sobre la cancha: j=jugadores, c=conos, t=recorridos de la pelota [x1,y1,x2,y2,altura]
+const DIB={
+  trote:{j:[[-4,-10],[-1.3,-10],[1.3,-10],[4,-10]],c:[[-4,-2],[-1.3,-2],[1.3,-2],[4,-2]]},
+  zigzag:{j:[[-3,-11]],c:[[-2,-9],[0,-7.5],[-2,-6],[0,-4.5],[-2,-3]]},
+  estrella:{j:[[0,-9]],c:[[-4,-11.5],[4,-11.5],[-4,-6.4],[4,-6.4],[0,-3]]},
+  pares:{j:[[-2,-4],[-2,4],[2,-4],[2,4]],t:[[-2,-4,-2,4,1.2],[2,4,2,-4,1.2]]},
+  mini:{j:[[-2,-5],[2,5]],t:[[-2,-5,2,4,1.4],[2,5,-2,-4,1.4]]},
+  cruzada:{j:[[3,-11],[-3,11]],t:[[3,-11,-3,9,2],[-3,11,3,-9,2]]},
+  paralelo:{j:[[-3,-11],[-3,11]],t:[[-3,-11,-3,9,1.8],[-3,11,-3,-9,1.8]]},
+  canasto:{j:[[0,6],[0,-11],[2,-13],[-2,-13]],c:[[-3,9],[3,9]],t:[[0,6,3,-9,1.5],[3,-10,-3,9,2]]},
+  abanico:{j:[[0,-11],[0,8]],c:[[-3.5,-11],[3.5,-11]],t:[[0,8,3.5,-9,1.5],[3.5,-10,0,8,2],[0,8,-3.5,-9,1.5],[-3.5,-10,0,8,2]]},
+  saqueD:{j:[[1,-12.3],[-3,9]],c:[[-3.8,6],[-.4,6]],t:[[1,-12,-2.2,4.8,.6]]},
+  saqueI:{j:[[-1,-12.3],[3,9]],c:[[3.8,6],[.4,6]],t:[[-1,-12,2.2,4.8,.6]]},
+  devol:{j:[[1,-12.3],[-3,11]],t:[[1,-12,-2.2,4.8,.6],[-3,10,2,-9,1.5]]},
+  red:{j:[[-2,-2.5],[2,8]],t:[[2,8,-2,-3,1],[-2,-2.5,3,6,.4]]},
+  remate:{j:[[0,-4],[0,9]],t:[[0,9,0,-5,5],[0,-4,2.5,7,.2]]},
+  subida:{j:[[0,-11],[0,11]],c:[[0,-7],[0,-3]],t:[[0,11,1,-7,1.5],[1,-7,-3,9,1.2],[-3,9,-1,-3,1],[-1,-3,3,6,.4]]},
+  drop:{j:[[1,-10],[0,10]],t:[[1,-10,1.8,1.8,2.3],[1.8,2,-2,-9,4]]},
+  dobles:{j:[[3,-11],[-2,-3],[-3,11],[2,3]],t:[[3,-11,-3,9,1.8],[-3,11,3,-9,1.8]]},
+  ronda:{j:[[0,8],[0,-11],[-2,-13],[2,-13],[4,-13]],t:[[0,8,0,-9,2],[0,-10,0,8,2]]}
+};
+const CATS=['Entrada en calor','Coordinación y físico','Fondo: derecha y revés','Saque y devolución','Red: volea y remate','Táctica','Juegos','Vuelta a la calma'];
+// [categoría, nombre, nivel 1-3, dibujo, cómo se hace]
+const EJ=[
+[0,'Trote con consignas',1,'trote','En filas, van hasta el cono y vuelven: trote, rodillas arriba, talones a la cola y de costado.'],
+[0,'Espejo',1,'pares','De a dos, frente a frente. Uno se mueve de costado y el otro lo copia. Cambian cada 30 segundos.'],
+[0,'Mancha en los cuadros',1,'estrella','Mancha usando solo los cuadros de saque. El manchado hace 5 saltos y vuelve.'],
+[0,'Peloteo de manos',1,'pares','De a dos, se pasan la pelota por encima de la red: con un pique, sin pique y con la mano menos hábil.'],
+[0,'Movilidad con raqueta',1,'trote','Círculos de hombros, muñecas y cadera, y sombras de derecha, revés y saque.'],
+[0,'Minitenis de control',1,'mini','Peloteo suave dentro de los cuadros de saque. Objetivo: 10 pases seguidos.'],
+[1,'Zigzag entre conos',1,'zigzag','Pasan los conos con pasos cortos y terminan con una sombra de derecha.'],
+[1,'La estrella',2,'estrella','Desde el centro tocan cada cono y vuelven siempre al medio. Tomar el tiempo.'],
+[1,'Skipping y arranque',2,'trote','Skipping en el lugar y, a la señal del profe, pique corto hasta el cono.'],
+[1,'Reacción con dos pelotas',2,'pares','Uno sostiene una pelota en cada mano y suelta una. El otro la agarra antes del segundo pique.'],
+[1,'Equilibrio y golpe',2,'mini','Peloteo corto cayendo en un solo pie después de cada golpe.'],
+[1,'Escalera de pies',2,'zigzag','Marcar una escalera con pelotas o conos y pasarla: un pie, dos pies, de costado.'],
+[2,'Peloteo cruzado',2,'cruzada','Derecha contra derecha en diagonal. Contar la racha más larga y repetir con revés.'],
+[2,'Peloteo paralelo',3,'paralelo','Se juega derecho por un costado. Margen de un metro sobre la red.'],
+[2,'Canasto a los conos',1,'canasto','El profe tira desde el canasto y en fila apuntan a los conos. Un punto por acierto.'],
+[2,'El abanico',2,'abanico','Una pelota a la derecha y otra al revés. Volver al centro después de cada golpe.'],
+[2,'Profundidad',2,'cruzada','Solo vale si pica detrás de la línea de saque. Si queda corta, se reinicia la cuenta.'],
+[2,'Ocho (cruzada y paralela)',3,'abanico','Uno juega siempre cruzado y el otro siempre paralelo. Cambian a los 5 minutos.'],
+[2,'Cambio de dirección',3,'paralelo','Tres cruzadas y la cuarta paralela. Desde ahí se juega el punto.'],
+[2,'Derecha invertida',3,'canasto','Se corren para pegar de derecha una pelota que viene al lado del revés.'],
+[3,'Lanzamiento de pelota',1,'saqueD','Solo el lanzamiento: brazo estirado, que caiga adelante. 10 seguidos en el mismo lugar.'],
+[3,'Saque desde el cuadro',1,'saqueD','Sacan desde la línea de saque y van retrocediendo cuando meten 3 seguidos.'],
+[3,'Saque a los conos (derecha)',2,'saqueD','Apuntar a las esquinas del cuadro, desde el lado derecho.'],
+[3,'Saque a los conos (izquierda)',2,'saqueI','Igual, desde el lado izquierdo.'],
+[3,'Segundo saque seguro',3,'saqueI','Con efecto y bien alto sobre la red. Doble falta resta un punto.'],
+[3,'Saque y devolución',2,'devol','Uno saca y el otro devuelve profundo. Cada 6 saques cambian.'],
+[3,'Devolución bloqueada',3,'devol','El que devuelve acorta el movimiento y apunta al medio.'],
+[4,'Volea sin raqueta',1,'red','Atajan la pelota adelante del cuerpo, con un paso, para aprender el punto de impacto.'],
+[4,'Volea contra volea',3,'red','De a dos cerca de la red, sin que la pelota pique.'],
+[4,'Volea de derecha y revés',2,'red','El profe alterna lados. Paso cruzado y raqueta adelante.'],
+[4,'Subida a la red',2,'subida','Golpe de fondo, golpe de aproximación y volea para definir.'],
+[4,'Remate',2,'remate','Globos cortos. Ponerse de costado y señalar la pelota con la otra mano.'],
+[4,'Volea baja',3,'red','Pelotas a la altura de los pies: flexionar las piernas, no la muñeca.'],
+[5,'Cruzada hasta la corta',2,'cruzada','Peloteo cruzado; cuando una queda corta se ataca en paralelo.'],
+[5,'Drop y contra drop',3,'drop','Buscar el drop cuando el rival está detrás de la línea de fondo.'],
+[5,'Defensa con globo',2,'remate','Desde atrás, ganar tiempo con un globo alto y volver al centro.'],
+[5,'Saque y primer golpe',3,'devol','Sacar abierto y jugar el segundo golpe al lado contrario.'],
+[5,'Puntos con zona prohibida',2,'mini','Si la pelota pica en el cuadro de saque se pierde el punto (salvo el saque).'],
+[5,'Dobles: uno arriba, uno atrás',2,'dobles','Practicar posiciones: el de la red intercepta y el de atrás juega cruzado.'],
+[6,'Rey de la cancha',1,'ronda','El rey se queda mientras gana. El retador entra y juega un punto.'],
+[6,'La vuelta al mundo',1,'ronda','En ronda: cada uno pega una y corre al final de la fila. Con 3 errores, sale.'],
+[6,'Derribar el cono',1,'canasto','Dos equipos. Gana el que derriba primero todos los conos.'],
+[6,'Equipos a 21',2,'dobles','Dos equipos rotando de a uno. Cada punto suma, se juega a 21.'],
+[6,'Tie-break en parejas',2,'dobles','Tie-break a 7, cambiando de compañero en cada ronda.'],
+[6,'Semáforo',1,'trote','Verde: corren. Amarillo: pasos cortos. Rojo: posición de espera.'],
+[6,'Mini torneo relámpago',2,'mini','Partidos a 4 puntos en media cancha. Los ganadores avanzan.'],
+[7,'Elongación en ronda',1,'trote','Gemelos, piernas, espalda y brazos, 20 segundos cada uno.'],
+[7,'Juntar pelotas en equipo',1,'estrella','Carrera tranquila para juntar y ordenar las pelotas.'],
+[7,'Charla de cierre',1,'trote','Cada uno cuenta algo que le salió bien y algo para practicar.']];
+const VARIABLES={
+  'Pelota':['pelota roja (más lenta)','pelota naranja','pelota verde','pelota común','globo en lugar de pelota'],
+  'Cancha':['solo cuadros de saque','media cancha a lo largo','media cancha en diagonal','cancha entera de singles','con pasillos de dobles'],
+  'Consigna':['dejar un pique obligatorio','pegar por encima de 1 metro de la red','decir “pique” y “pego” en voz alta','volver a tocar el centro tras cada golpe','usar solo el revés','usar efecto liftado','jugar con slice'],
+  'Puntaje':['contar la racha más larga','a 10 puntos','el error resta uno','el punto vale doble si pica profundo','por equipos','contrarreloj de 2 minutos'],
+  'Organización':['de a dos','en tríos rotando','en fila de a uno','con el profe como rival','un alumno alcanza las pelotas']
+};
+const NIVEL=['','Inicial','Intermedio','Avanzado'];
 /* ---------- Cancha didáctica (3D dibujada en SVG, medidas reales en metros) ---------- */
 const ZONAS=(()=>{const l=[],z=(id,n,t,x1,x2,y1,y2)=>l.push({id,n,t,r:[x1,x2,y1,y2]});
   for(const [s,lado,k] of [[-1,'propio','p'],[1,'rival','r']]){
@@ -178,7 +270,7 @@ const PREGUNTAS=[
   ['El rival está en la red. ¿A qué zona suya mandás un globo?',['rF']],
   ['El rival saca desde su derecha. ¿En qué cuadro tuyo tiene que picar?',['pD']],
   ['El rival saca desde su izquierda. ¿En qué cuadro tuyo tiene que picar?',['pI']]];
-const C={modo:'zonas',angulo:38,golpe:0,preg:0,bien:0,hechas:0,respondida:false,raf:0};
+const C={modo:'clase',ej:null,cat:'',nivel:0,texto:'',variante:'',fecha:'',grupo:'Escuelita',borrador:null,angulo:38,golpe:0,preg:0,bien:0,hechas:0,respondida:false,raf:0};
 
 function proyectar(x,y,z=0){const a=C.angulo*Math.PI/180, prof=y*Math.cos(a)-z*Math.sin(a)+34, alto=y*Math.sin(a)+z*Math.cos(a);
   return [+(900*x/prof).toFixed(1),+(-900*alto/prof).toFixed(1)]}
@@ -201,35 +293,127 @@ function dibujar(){
   const e=[...rect(-7.6,7.6,-14.5,14.5).map(p=>proyectar(...p)),proyectar(0,0,C.modo==='golpes'&&C.golpe===5?7:3)];
   const xs=e.map(p=>p[0]), ys=e.map(p=>p[1]);
   s.setAttribute('viewBox',`${Math.min(...xs)} ${Math.min(...ys)} ${Math.max(...xs)-Math.min(...xs)} ${Math.max(...ys)-Math.min(...ys)}`);
-  if(C.modo==='golpes') animar();
-}
-function animar(){
   cancelAnimationFrame(C.raf);
-  const [,,a,b,alto]=GOLPES[C.golpe], g=F('tiro'), quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const vuelo=t=>[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]*(1-t)+4*alto*t*(1-t)];
-  const pique=t=>[b[0]+(b[0]-a[0])*.12*t, b[1]+(b[1]-a[1])*.12*t, 4*.6*t*(1-t)];
-  const camino=Array.from({length:31},(_,i)=>vuelo(i/30));
-  const [mx,my]=proyectar(...b);
-  g.innerHTML=`<polyline points="${pts(camino)}" fill="none" stroke="#d8f34e" stroke-width="2.5" stroke-dasharray="6 6"/><ellipse cx="${mx}" cy="${my}" rx="12" ry="6" fill="none" stroke="#d8f34e" stroke-width="2.5"/><ellipse id="sombra" rx="7" ry="3.5" fill="#0006"/><circle id="bola" r="8" fill="#d8f34e" stroke="#55690c"/>`;
+  if(C.modo==='golpes'){const [,,a,b,h]=GOLPES[C.golpe]; animar({t:[[a[0],a[1],b[0],b[1],h]]},a[2])}
+  else if((C.modo==='ejercicios'||C.modo==='clase')&&ejercicio(C.ej)) animar(DIB[ejercicio(C.ej).d]||{},1);
+}
+function animar(d,z0){
+  const g=F('tiro'), quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const vuelos=(d.t||[]).map(([x1,y1,x2,y2,h])=>t=>[x1+(x2-x1)*t, y1+(y2-y1)*t, z0*(1-t)+4*h*t*(1-t)]);
+  let h='';
+  for(const v of vuelos){const fin=v(1), [mx,my]=proyectar(...fin);
+    h+=`<polyline points="${pts(Array.from({length:31},(_,i)=>v(i/30)))}" fill="none" stroke="#d8f34e" stroke-width="2.5" stroke-dasharray="6 6"/><ellipse cx="${mx}" cy="${my}" rx="11" ry="5.5" fill="none" stroke="#d8f34e" stroke-width="2.5"/>`}
+  for(const [x,y] of d.c||[]){const [a,b]=proyectar(x,y); h+=`<path d="M${a-8} ${b}L${a} ${b-18}L${a+8} ${b}Z" fill="#ffb020" stroke="#7a3d00"/>`}
+  (d.j||[]).forEach(([x,y],i)=>{const [a,b]=proyectar(x,y), [hx,hy]=proyectar(x,y,1.6);
+    h+=`<ellipse cx="${a}" cy="${b}" rx="10" ry="4" fill="#0006"/><path d="M${a} ${b}L${hx} ${hy}" stroke="${y<0?'#fff':'#14396b'}" stroke-width="7" stroke-linecap="round"/><circle cx="${hx}" cy="${hy-8}" r="8" fill="${y<0?'#fff':'#14396b'}"/>`});
+  g.innerHTML=h+(vuelos.length?'<ellipse id="sombra" rx="7" ry="3.5" fill="#0006"/><circle id="bola" r="8" fill="#d8f34e" stroke="#55690c"/>':'');
+  if(!vuelos.length) return;
   const poner=p=>{const [x,y]=proyectar(...p), [sx,sy]=proyectar(p[0],p[1],0);
     for(const [id,cx,cy] of [['bola',x,y],['sombra',sx,sy]]){F(id).setAttribute('cx',cx);F(id).setAttribute('cy',cy)}};
-  if(quieto) return poner([b[0],b[1],0]);
-  let t0; const paso=t=>{if(!F('bola')) return; t0??=t; const u=((t-t0)/1300)%1.8;
-    poner(u<1?vuelo(u):pique(Math.min(1,(u-1)/.5))); C.raf=requestAnimationFrame(paso)};
-  poner(a); C.raf=requestAnimationFrame(paso);
+  if(quieto) return poner(vuelos[0](1));
+  let t0; const paso=t=>{if(!F('bola')) return; t0??=t; const u=(t-t0)/1300, i=Math.floor(u)%vuelos.length;
+    poner(vuelos[i](Math.min(1,(u%1)*1.15))); C.raf=requestAnimationFrame(paso)};
+  poner(vuelos[0](0)); C.raf=requestAnimationFrame(paso);
+}
+/* ---------- Clases y ejercicios ---------- */
+const esProfe=()=>D&&D.rol==='profe';
+const todosEj=()=>EJ.map(([c,n,l,d,t],i)=>({id:'e'+i,cat:CATS[c],n,l,d,t}))
+  .concat((D.Ejercicios||[]).map(x=>({id:x.id,cat:x.cat,n:x.nombre,l:Number(x.nivel)||1,d:x.dibujo,t:x.detalle,propio:true})));
+const ejercicio=id=>todosEj().find(e=>e.id===id);
+const fechaLarga=f=>new Date(f+'T12:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+const planGuardado=()=>(D.Planes||[]).find(p=>p.id===C.fecha+'|'+C.grupo);
+const items=p=>{try{return JSON.parse(p.ejercicios)||[]}catch(e){return []}};
+// Clase de emergencia: siempre la misma para un mismo día y grupo
+function propuesta(){
+  let s=[...(C.fecha+C.grupo)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+  const max=C.grupo==='Escuelita'?2:3, min=C.grupo==='Escuelita'?1:2;
+  const usados=[], elegir=(cat,minutos)=>{const l=todosEj().filter(e=>e.cat===CATS[cat]&&!usados.includes(e.id)&&e.l<=max&&(cat===0||cat===7||e.l>=min));
+    s=(s*48271+11)%2147483647; const e=l[s%l.length]; usados.push(e.id); return {e:e.id,min:minutos,nota:''}};
+  const corta=new Date(C.fecha+'T12:00').getDay()===6;
+  const plan=[elegir(0,10),elegir(2,corta?15:20),elegir(3,15),elegir(6,corta?15:25),elegir(7,5)];
+  if(!corta) plan.splice(3,0,elegir(C.grupo==='Escuelita'?1:5,15));
+  return plan;
+}
+const chipEj=(id,txt)=>`<button data-ej="${esc(id)}" class="${C.ej===id?'on':''}">${txt}</button>`;
+function htmlClase(){
+  const p=planGuardado(), b=C.borrador;
+  let h=`<div class="fila"><input type="date" id="pFecha" value="${C.fecha}" aria-label="Día de la clase" ${b?'disabled':''}><select id="pGrupo" aria-label="Grupo" ${b?'disabled':''}>${['Escuelita','Formativa'].map(g=>`<option ${g===C.grupo?'selected':''}>${g}</option>`).join('')}</select></div>`;
+  if(b) return h+`<label class="campo">Objetivo de la clase<input data-b="objetivo" value="${esc(b.objetivo)}" placeholder="Ej: profundidad de derecha"></label>`
+    +b.lista.map((it,i)=>`<div class="paso"><b>${i+1}. ${esc(ejercicio(it.e)?.n||'Ejercicio borrado')}</b><div class="fila"><input data-min="${i}" inputmode="numeric" value="${it.min}" aria-label="Minutos" class="min"><span>min</span><button data-mover="${i}" aria-label="Subir">↑</button><button data-quitar="${i}" aria-label="Quitar">✕</button></div><input data-nota="${i}" value="${esc(it.nota)}" placeholder="Indicación para el profe" aria-label="Indicación"></div>`).join('')
+    +`<label class="campo">Sumar ejercicio<select id="sumar"><option value="">Elegí uno…</option>${[...new Set(todosEj().map(e=>e.cat))].map(c=>`<optgroup label="${esc(c)}">${todosEj().filter(e=>e.cat===c).map(e=>`<option value="${esc(e.id)}">${esc(e.n)} (${NIVEL[e.l]})</option>`).join('')}</optgroup>`).join('')}</select></label>`
+    +`<label class="campo">Notas generales<textarea data-b="notas" rows="3">${esc(b.notas)}</textarea></label><p><b>${b.lista.reduce((t,x)=>t+(Number(x.min)||0),0)} minutos en total</b></p><button class="pri" data-plan="guardar">Guardar planificación</button><div class="chips"><button data-plan="sugerir">Completar automático</button><button data-plan="cancelar">Cancelar</button></div>`;
+  const lista=p?items(p):propuesta();
+  h+=`<p><b>${esc(fechaLarga(C.fecha))}</b><br>${p?'✅ Planificación del head coach':'⚠️ El head coach no cargó esta clase. Esta es una propuesta automática.'}</p>`
+    +(p&&p.objetivo?`<p>🎯 ${esc(p.objetivo)}</p>`:'')
+    +lista.map((it,i)=>`<div class="paso">${chipEj(it.e,`${i+1}. ${esc(ejercicio(it.e)?.n||'Ejercicio borrado')} <small>${Number(it.min)||0} min</small>`)}${C.ej===it.e&&ejercicio(it.e)?`<p>${esc(ejercicio(it.e).t)}</p>`:''}${it.nota?`<p>📝 ${esc(it.nota)}</p>`:''}</div>`).join('')
+    +(p&&p.notas?`<p>📋 ${esc(p.notas)}</p>`:'');
+  if(!esProfe()) h+=`<button class="pri" data-plan="editar">${p?'Editar planificación':'Planificar esta clase'}</button>`+(p?'<div class="chips"><button data-plan="borrar">Borrar planificación</button></div>':'');
+  return h;
+}
+function listaEj(){
+  const q=C.texto.toLowerCase(), l=todosEj().filter(e=>(!C.cat||e.cat===C.cat)&&(!C.nivel||e.l===C.nivel)&&(e.n+' '+e.t).toLowerCase().includes(q));
+  return `<p><small>${l.length} ejercicios</small></p>`+l.map(e=>`<div class="paso">${chipEj(e.id,`${esc(e.n)} <small>${esc(e.cat)} · ${NIVEL[e.l]}</small>`)}</div>`).join('');
+}
+function detalleEj(){
+  const e=ejercicio(C.ej); if(!e) return '<p>Elegí un ejercicio para verlo dibujado en la cancha.</p>';
+  return `<b>${esc(e.n)}</b><p><small>${esc(e.cat)} · ${NIVEL[e.l]}</small><br>${esc(e.t)}</p>${C.variante?`<p class="variante">${C.variante}</p>`:''}<div class="chips"><button data-variar="1">🎲 Variante</button>${esProfe()?'':`<button data-plan="sumarEste">Agregar a la clase</button>${e.propio?'<button data-plan="borrarEj">Borrar</button>':''}`}</div>`
+    +`<details><summary>Todas las variables</summary>${Object.entries(VARIABLES).map(([k,v])=>`<p><b>${k}:</b> ${v.join(' · ')}</p>`).join('')}</details>`;
+}
+function htmlEjercicios(){
+  return `<div id="detalle">${detalleEj()}</div><div class="fila"><input type="search" id="qEj" value="${esc(C.texto)}" placeholder="Buscar ejercicio…" aria-label="Buscar ejercicio"><select id="cat" aria-label="Categoría"><option value="">Todas las categorías</option>${CATS.map(c=>`<option ${c===C.cat?'selected':''}>${c}</option>`).join('')}</select><select id="niv" aria-label="Nivel">${['Todos los niveles',...NIVEL.slice(1)].map((n,i)=>`<option value="${i}" ${i===C.nivel?'selected':''}>${n}</option>`).join('')}</select></div>`
+    +(esProfe()?'':'<button data-plan="nuevoEj">+ Crear ejercicio propio</button>')+`<div id="listaEj">${listaEj()}</div>`;
 }
 const ficha3d=(t,d,extra='')=>{F('explica').innerHTML=C.modo==='golpes'?`${extra}<p><b>${t}</b><br>${d}</p>`:`<b>${t}</b><p>${d}</p>${extra}`};
 function textoModo(){
+  if(C.modo==='clase') F('explica').innerHTML=htmlClase();
+  if(C.modo==='ejercicios') F('explica').innerHTML=htmlEjercicios();
   if(C.modo==='zonas') ficha3d('Tocá la cancha','Cada zona te cuenta para qué sirve. Tu lado es el de abajo. La pelota que toca la línea es buena.');
   if(C.modo==='golpes') ficha3d(GOLPES[C.golpe][0],GOLPES[C.golpe][1],'<div class="chips">'+GOLPES.map((g,i)=>`<button data-golpe="${i}" class="${i===C.golpe?'on':''}">${g[0]}</button>`).join('')+'</div>'+(C.golpe<4?'<p><small>Ejemplo para un jugador diestro.</small></p>':''));
   if(C.modo==='juego') ficha3d(PREGUNTAS[C.preg][0],`Aciertos: ${C.bien} de ${C.hechas}`);
 }
-const vistaCancha=()=>`<div class="chips modos">${[['zonas','Zonas'],['golpes','Golpes'],['juego','Desafío']].map(([k,n])=>`<button data-modo="${k}" class="${C.modo===k?'on':''}" aria-pressed="${C.modo===k}">${n}</button>`).join('')}</div>
-<div class="didactica"><div class="caja"><svg id="pista3d" aria-label="Cancha de tenis en 3D"></svg><label class="inclina">Inclinar vista<input type="range" id="angulo" min="22" max="90" value="${C.angulo}"></label></div><div class="caja" id="explica" aria-live="polite"></div></div>`;
-function iniciarCancha(){cancelAnimationFrame(C.raf); if(!F('pista3d')) return; textoModo(); dibujar();
+const vistaCancha=()=>`<div class="chips modos">${[['clase','Clase'],['ejercicios','Ejercicios'],['zonas','Zonas'],['golpes','Golpes'],['juego','Desafío']].map(([k,n])=>`<button data-modo="${k}" class="${C.modo===k?'on':''}" aria-pressed="${C.modo===k}">${n}</button>`).join('')}</div>
+<div class="didactica"><div class="caja cancha3d"><svg id="pista3d" aria-label="Cancha de tenis en 3D"></svg><label class="inclina">Inclinar vista<input type="range" id="angulo" min="22" max="90" value="${C.angulo}"></label></div><div class="caja" id="explica"></div></div>`;
+function iniciarCancha(){cancelAnimationFrame(C.raf); if(!F('pista3d')) return; C.fecha||=hoy(); textoModo(); dibujar();
   F('angulo').oninput=e=>{C.angulo=+e.target.value;dibujar()}}
+const abrirBorrador=()=>{const p=planGuardado(); C.borrador={objetivo:p?.objetivo||'',notas:p?.notas||'',lista:p?items(p):[]}};
+async function accionPlan(a){
+  if(esProfe()) return;
+  const id=C.fecha+'|'+C.grupo, b=C.borrador;
+  if(a==='editar') abrirBorrador();
+  if(a==='cancelar'){if(!confirm('¿Descartar los cambios?')) return; C.borrador=null}
+  if(a==='sugerir'){if(b.lista.length&&!confirm('¿Reemplazar los ejercicios cargados?')) return; b.lista=propuesta()}
+  if(a==='sumarEste'){if(!C.borrador) abrirBorrador(); C.borrador.lista.push({e:C.ej,min:15,nota:''}); C.modo='clase'; aviso('Agregado. No te olvides de guardar.'); return pintar()}
+  if(a==='guardar'){
+    if(!b.lista.length) return aviso('Sumá al menos un ejercicio.',1);
+    C.borrador=null;
+    if(!await api([{tabla:'Planes',filas:[{id,fecha:C.fecha,grupo:C.grupo,objetivo:b.objetivo.trim(),ejercicios:JSON.stringify(b.lista),notas:b.notas.trim()}]}],'✅ Planificación guardada.')){C.borrador=b;textoModo()}
+    return;
+  }
+  if(a==='borrar'){if(confirm('¿Borrar la planificación de este día?')) api([{tabla:'Planes',borrar:[id]}],'Planificación borrada.'); return}
+  if(a==='borrarEj'){if(confirm('¿Borrar este ejercicio?')){const x=C.ej; C.ej=null; api([{tabla:'Ejercicios',borrar:[x]}],'Ejercicio borrado.')} return}
+  if(a==='nuevoEj') return abrir('Nuevo ejercicio',campo('Nombre','nombre','')
+    +`<label class="campo">Categoría<select name="cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label><label class="campo">Nivel<select name="nivel">${[1,2,3].map(n=>`<option value="${n}">${NIVEL[n]}</option>`).join('')}</select></label>`
+    +`<label class="campo">Dibujo en la cancha<select name="dibujo">${Object.entries({trote:'Filas con conos',zigzag:'Zigzag',estrella:'Estrella de conos',pares:'De a dos',mini:'Minitenis',cruzada:'Peloteo cruzado',paralelo:'Peloteo paralelo',canasto:'Canasto',abanico:'Lado a lado',saqueD:'Saque derecha',saqueI:'Saque izquierda',devol:'Saque y devolución',red:'Volea',remate:'Remate',subida:'Subida a la red',drop:'Drop',dobles:'Dobles',ronda:'Ronda'}).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label><label class="campo">Cómo se hace<textarea name="detalle" rows="4"></textarea></label>`,
+    async v=>{if(!v.nombre.trim()||!v.detalle.trim()) return 'Completá el nombre y cómo se hace.';
+      const x=nuevoId(); C.ej=x; return await api([{tabla:'Ejercicios',filas:[{id:x,...v,nombre:v.nombre.trim()}]}],'Ejercicio guardado.')?'':'No se pudo guardar. Probá de nuevo.'});
+  textoModo(); dibujar();
+}
+document.addEventListener('input',e=>{const t=e.target, d=t.dataset;
+  if(t.id==='qEj'){C.texto=t.value;F('listaEj').innerHTML=listaEj()}
+  if(!C.borrador) return;
+  if(d.b) C.borrador[d.b]=t.value;
+  if(d.nota!==undefined) C.borrador.lista[d.nota].nota=t.value;
+  if(d.min!==undefined) C.borrador.lista[d.min].min=Number(t.value)||0;
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='pFecha'){C.fecha=t.value||hoy();C.ej=null;textoModo();dibujar()}
+  if(t.id==='pGrupo'){C.grupo=t.value;C.ej=null;textoModo();dibujar()}
+  if(t.id==='cat'){C.cat=t.value;F('listaEj').innerHTML=listaEj()}
+  if(t.id==='niv'){C.nivel=+t.value;F('listaEj').innerHTML=listaEj()}
+  if(t.id==='sumar'&&t.value){C.borrador.lista.push({e:t.value,min:15,nota:''});textoModo()}
+});
 function tocarZona(id){
-  if(C.modo==='golpes') return;
+  if(C.modo!=='zonas'&&C.modo!=='juego') return;
   const z=id==='red'?{n:'La red',t:'Mide 91 cm en el centro y 107 cm en los postes. Por eso el tiro cruzado es más seguro.'}:ZONAS.find(x=>x.id===id);
   const marcar=(i,c)=>F('pista3d').querySelector(`[data-z="${i}"]`).setAttribute('class',c);
   document.querySelectorAll('#pista3d [data-z]').forEach(p=>p.removeAttribute('class'));
@@ -241,8 +425,15 @@ function tocarZona(id){
 }
 document.addEventListener('click',e=>{
   const z=e.target.closest('[data-z]'); if(z) return tocarZona(z.dataset.z);
-  const b=e.target.closest('[data-modo],[data-golpe],[data-sig]'); if(!b) return;
-  if(b.dataset.modo){C.modo=b.dataset.modo;C.respondida=false;return pintar()}
+  const b=e.target.closest('[data-modo],[data-golpe],[data-sig],[data-ej],[data-plan],[data-variar],[data-quitar],[data-mover]'); if(!b) return;
+  const d=b.dataset;
+  if(d.plan) return accionPlan(d.plan);
+  if(d.quitar!==undefined){C.borrador.lista.splice(+d.quitar,1);return textoModo()}
+  if(d.mover!==undefined){const i=+d.mover,l=C.borrador.lista;if(i)[l[i-1],l[i]]=[l[i],l[i-1]];return textoModo()}
+  if(d.variar){const al=l=>l[Math.floor(Math.random()*l.length)];
+    C.variante=Object.entries(VARIABLES).sort(()=>Math.random()-.5).slice(0,3).map(([k,v])=>`${k}: ${al(v)}`).join('<br>');F('detalle').innerHTML=detalleEj();return}
+  if(d.ej){C.ej=d.ej;C.variante='';textoModo();dibujar();return F('pista3d').scrollIntoView({block:'nearest',behavior:'smooth'})}
+  if(d.modo){C.modo=d.modo;C.respondida=false;C.ej=null;C.variante='';return pintar()}
   if(b.dataset.golpe){C.golpe=+b.dataset.golpe;textoModo();return dibujar()}
   C.preg=(C.preg+1)%PREGUNTAS.length;C.respondida=false;textoModo();dibujar();
 });
@@ -272,7 +463,16 @@ const VISTAS=['cancha','inicio','nenes','profes_p','cuotas','profes','lista'];
 let fijos=leerLS('tenisBarra').split(',').filter(v=>VISTAS.includes(v));
 if(fijos.length!==3) fijos=['inicio','nenes','cuotas'];
 const boton=(v,corto)=>`<button data-v="${v}" class="${v===vista?'on':''}">${svg(FUNC[v].i)}${corto?FUNC[v].c:FUNC[v].n}</button>`;
+const permitido=k=>!esProfe()||k==='nenes'||k==='cancha';
 function menus(){
+  if(esProfe()){
+    const salir=`<button data-a="ajustes">${svg('M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4')}Ajustes</button>`;
+    F('lado').innerHTML='<div class="marca"><i class="pelota"></i><span>Tenis <em>Check</em></span></div>'+boton('cancha')+boton('nenes')+salir;
+    F('barra').className='profe';
+    F('barra').innerHTML=boton('nenes',1)+`<button class="mas" data-a="funciones" aria-label="Todas las funciones">${svg('M12 5v14M5 12h14')}</button>`+boton('cancha',1);
+    return;
+  }
+  F('barra').className='';
   F('lado').innerHTML='<div class="marca"><i class="pelota"></i><span>Tenis <em>Check</em></span></div>'+boton('inicio')
     +'<small>Cada clase</small>'+boton('cancha')+boton('nenes')+boton('profes_p')+'<small>Plata</small>'+boton('cuotas')+boton('profes')
     +'<small>Configuración</small>'+boton('lista')+`<button data-a="ajustes">${svg('M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4')}Ajustes</button>`;
@@ -292,8 +492,10 @@ function abrir(titulo,cuerpo,enviar){
   if(!F('hoja').open) F('hoja').showModal();
 }
 const campo=(etiqueta,nombre,valor,extra='')=>`<label class="campo">${etiqueta}<input name="${nombre}" value="${esc(valor)}" autocomplete="off" ${extra}></label>`;
-const funciones=()=>abrir('¿Qué querés hacer?',tiles(Object.keys(FUNC).filter(k=>k!=='inicio')));
+const funciones=()=>abrir('¿Qué querés hacer?',tiles(Object.keys(FUNC).filter(k=>k!=='inicio'&&permitido(k)))+(esProfe()?'<h2>Aplicación</h2>'+botonesApp():''));
+const botonesApp=()=>'<div class="chips"><button type="button" data-a="tema">Cambiar tema claro/oscuro</button><button type="button" data-a="actualizar">Actualizar datos</button><button type="button" data-a="salir">Cerrar sesión</button></div>';
 function ajustes(){
+  if(esProfe()) return abrir('Ajustes',botonesApp());
   const sel=i=>`<label class="campo">Botón ${i+1}<select data-fijo="${i}">${VISTAS.map(v=>`<option value="${v}" ${fijos[i]===v?'selected':''}>${FUNC[v].n}</option>`).join('')}</select></label>`;
   abrir('Más',tiles(VISTAS.filter(v=>!fijos.includes(v)))+'<h2>Personalizar la barra de abajo</h2>'+[0,1,2].map(sel).join('')
     +'<h2>Aplicación</h2><div class="chips"><button type="button" data-a="tema">Cambiar tema claro/oscuro</button><button type="button" data-a="actualizar">Actualizar datos</button><button type="button" data-a="salir">Cerrar sesión</button></div>');
@@ -329,7 +531,7 @@ async function api(cambios,listo){
   try{
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key,cambios})});
     const j=await r.json(); if(!j.ok) throw new Error(j.error);
-    D=j.data; F('login').hidden=true; F('app').hidden=false; pintar(); aviso(listo||''); return true;
+    D=j.data; D.Planes||=[]; D.Ejercicios||=[]; F('login').hidden=true; F('app').hidden=false; pintar(); aviso(listo||''); return true;
   }catch(e){aviso((cambios.length?'No se guardó: ':'No se pudo conectar: ')+e.message+'. Revisá la conexión y probá de nuevo.',1);return false}
   finally{ocupado=false}
 }
@@ -341,7 +543,7 @@ nenes:['Presentes de nenes','Elegí el día en el calendario y el grupo, tocá a
 profes_p:['Presentes de profes','Elegí el día y el grupo, tildá a los profes que dieron la clase y revisá sus horas.'],
 cuotas:['Cuotas de nenes','Elegí el mes. Tocá «Cobrar» cuando alguien pague.'],
 profes:['Pago de horas','Las horas salen de los presentes de profes. Tocá «Pagar» para saldar.'],
-cancha:['Cancha didáctica','Para explicarles a los chicos las zonas, los golpes y dónde va el saque.'],
+cancha:['Cancha didáctica','La clase del día, ejercicios y juegos sobre la cancha.'],
 lista:['Alumnos y profes','Altas, bajas, cuotas y valor por hora.']};
 function calendario(){
   const [y,m]=calMes.split('-').map(Number), g=F('grupo').value, tabla=vista==='nenes'?'Clases':'AsistProfes';
@@ -359,6 +561,7 @@ const panel=h=>h?`<div class="panel">${h}</div>`:'<p class="ayuda">No hay nadie 
 const stats=l=>'<div class="stats">'+l.map(([t,v])=>`<div>${t}<b>${v}</b></div>`).join('')+'</div>';
 function filtrar(){const q=F('buscar').value.toLowerCase();document.querySelectorAll('#vista .it').forEach(e=>e.hidden=!e.querySelector('.txt').textContent.toLowerCase().includes(q))}
 function pintar(){
+  if(!permitido(vista)) vista='cancha';
   const g=F('grupo').value, f=F('fecha').value, m=F('mes').value;
   [F('titulo').textContent,F('ayuda').textContent]=TEXTOS[vista];
   F('mes').hidden=vista!=='cuotas'&&vista!=='profes';
@@ -563,7 +766,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{const i=e.target.dataset.fijo; if(i===undefined) return;
   const v=e.target.value, otro=fijos.indexOf(v); if(otro>=0) fijos[otro]=fijos[i]; fijos[i]=v;
   guardarLS('tenisBarra',fijos.join(',')); menus(); ajustes()});
-addEventListener('beforeunload',e=>{if(sucio) e.preventDefault()});
+addEventListener('beforeunload',e=>{if(sucio||C.borrador) e.preventDefault()});
 const seguro=()=>!sucio||confirm('Hay cambios sin guardar. ¿Descartarlos?');
 F('vista').onchange=()=>{sucio=vista==='nenes'||vista==='profes_p';contar()};
 F('mes').onchange=()=>pintar();
